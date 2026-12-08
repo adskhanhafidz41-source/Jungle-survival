@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Jungle Survival 3D</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#10251a;color:white;font-family:system-ui;touch-action:none}
+#game{position:absolute;inset:0}canvas{display:block}
+#hud{position:absolute;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:6px;pointer-events:none}
+.pill{background:#06140dcc;border:1px solid #ffffff55;border-radius:12px;padding:7px 10px;font-weight:800;font-size:13px}
+#controls{position:absolute;bottom:15px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 16px;pointer-events:none}
+#joy{width:112px;height:112px;border-radius:50%;border:2px solid #e2f5bd88;background:#d8efc333;position:relative;pointer-events:auto}
+#knob{position:absolute;width:46px;height:46px;left:31px;top:31px;border-radius:50%;background:#d9f5aacc}
+.actions{display:flex;gap:10px;pointer-events:auto}
+button{border:0;border-radius:50%;width:70px;height:70px;background:#c8ed78;color:#17220e;font-weight:900;font-size:12px;box-shadow:0 3px 10px #0007}
+#start{position:absolute;inset:0;background:#07160ddd;display:grid;place-items:center;text-align:center;padding:22px}
+.panel{max-width:360px;background:#173722;border:1px solid #b9dc86;border-radius:20px;padding:24px}
+h1{margin:0 0 8px;color:#d8f5a4;font-size:30px}.desc{font-size:14px;line-height:1.5;color:#e0ebd4}
+#play{border-radius:14px;width:auto;height:auto;padding:14px 25px;font-size:17px;margin-top:14px}
+#message{position:absolute;top:55px;width:100%;text-align:center;font-size:12px;text-shadow:0 2px 4px #000;pointer-events:none}
+</style></head>
+<body>
+<div id="game"></div>
+<div id="hud"><div class="pill" id="hp">💚 100</div><div class="pill" id="score">Skor: 0</div><div class="pill">BLASTER: ∞</div></div>
+<div id="message">Joystick untuk bergerak • TEMBAK untuk mengirim bola energi</div>
+<div id="controls"><div id="joy"><div id="knob"></div></div><div class="actions"><button id="loot">AMBIL</button><button id="shoot">TEMBAK</button></div></div>
+<div id="start"><div class="panel"><h1>JUNGLE SURVIVAL 3D</h1><div class="desc">Jelajahi hutan 3D, hindari drone penjaga, tembak bola energi, dan kumpulkan kristal bonus. Game arcade fiksi dengan kontrol layar sentuh.</div><button id="play">MULAI BERMAIN</button><div class="desc" id="loadstatus" style="margin-top:10px">Memuat mesin 3D…</div></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r152/three.min.js"></script>
+<script>
+(()=>{
+const status=document.getElementById('loadstatus');
+if(!window.THREE){status.textContent='Mesin 3D gagal dimuat. Periksa internet lalu muat ulang halaman.';return;}
+const THREE=window.THREE, root=document.getElementById('game');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x8fc0a0);scene.fog=new THREE.Fog(0x8fc0a0,18,75);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,120);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xdaf4ff,0x304426,2));
+const sun=new THREE.DirectionalLight(0xfff1cc,2.2);sun.position.set(-8,18,7);sun.castShadow=true;scene.add(sun);
+const mat=(c,r=.9)=>new THREE.MeshStandardMaterial({color:c,roughness:r});
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(120,120),mat(0x315c35));ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+const trunk=mat(0x68452b),leaf1=mat(0x174c2b),leaf2=mat(0x28683a),rock=mat(0x53634b);
+function tree(x,z,s=1){let g=new THREE.Group();let t=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.28*s,2.4*s,7),trunk);t.position.y=1.2*s;t.castShadow=true;g.add(t);for(let i=0;i<3;i++){let crown=new THREE.Mesh(new THREE.ConeGeometry((1.25-i*.18)*s,2.1*s,7),i%2?leaf1:leaf2);crown.position.set(0,(2.4+i*.65)*s,0);crown.castShadow=true;g.add(crown)}g.position.set(x,0,z);scene.add(g)}
+for(let i=0;i<95;i++){let x=(Math.random()-.5)*90,z=(Math.random()-.5)*90;if(Math.hypot(x,z)>7)tree(x,z,.7+Math.random()*.8)}
+for(let i=0;i<45;i++){let b=new THREE.Mesh(new THREE.DodecahedronGeometry(.35+Math.random()*.45),rock);b.position.set((Math.random()-.5)*70,.25,(Math.random()-.5)*70);b.castShadow=true;scene.add(b)}
+const player=new THREE.Group();const body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.75,4,8),mat(0x3ca5c7));body.position.y=.95;body.castShadow=true;player.add(body);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.28,12,10),mat(0xe3e9d4));head.position.y=1.65;player.add(head);
+const visor=new THREE.Mesh(new THREE.BoxGeometry(.34,.12,.08),mat(0x183c54));visor.position.set(0,1.68,.24);player.add(visor);
+const blaster=new THREE.Mesh(new THREE.CylinderGeometry(.08,.1,.65,8),mat(0xb7d77a));blaster.rotation.x=Math.PI/2;blaster.position.set(.38,1.15,.35);player.add(blaster);scene.add(player);
+let enemies=[],bolts=[],crystals=[],hp=100,score=0,playing=false,joy={x:0,y:0},shooting=false,last=0,spawn=0;
+function drone(x,z){let g=new THREE.Group();let core=new THREE.Mesh(new THREE.SphereGeometry(.48,12,10),mat(0xc45d4e));g.add(core);let eye=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),mat(0xffe6a0));eye.position.set(0,.05,.42);g.add(eye);let ring=new THREE.Mesh(new THREE.TorusGeometry(.65,.07,6,16),mat(0x596c65));ring.rotation.x=Math.PI/2;g.add(ring);g.position.set(x,.8,z);scene.add(g);enemies.push({g,hp:3,cool:1+Math.random()*1.5})}
+function crystal(x,z){let m=new THREE.Mesh(new THREE.OctahedronGeometry(.4),mat(0xffd65a));m.position.set(x,.55,z);scene.add(m);crystals.push(m)}
+for(let i=0;i<6;i++){let a=Math.random()*Math.PI*2,r=12+Math.random()*15;drone(Math.cos(a)*r,Math.sin(a)*r)}
+for(let i=0;i<8;i++){let a=Math.random()*6.28,r=5+Math.random()*23;crystal(Math.cos(a)*r,Math.sin(a)*r)}
+function fire(){if(!playing||!enemies.length)return;let target=enemies.reduce((a,b)=>!a||b.g.position.distanceTo(player.position)<a.g.position.distanceTo(player.position)?b:a,null);let dir=target.g.position.clone().sub(player.position);dir.y=0;dir.normalize();let m=new THREE.Mesh(new THREE.SphereGeometry(.14,8,8),mat(0xcaff70));m.position.copy(player.position).add(new THREE.Vector3(0,1.2,0));scene.add(m);bolts.push({m,v:dir.multiplyScalar(19),life:2,enemy:false})}
+function enemyFire(e){let d=player.position.clone().sub(e.g.position);d.y=0;d.normalize();let m=new THREE.Mesh(new THREE.SphereGeometry(.13,8,8),mat(0xff805f));m.position.copy(e.g.position).add(new THREE.Vector3(0,.2,0));scene.add(m);bolts.push({m,v:d.multiplyScalar(8),life:4,enemy:true})}
+function update(dt){let v=new THREE.Vector3(joy.x,0,joy.y);if(v.length()>1)v.normalize();player.position.addScaledVector(v,7*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-43,43);player.position.z=THREE.MathUtils.clamp(player.position.z,-43,43);if(v.lengthSq()>.01)player.rotation.y=Math.atan2(v.x,v.z);
+camera.position.lerp(new THREE.Vector3(player.position.x,player.position.y+8,player.position.z+10),.09);camera.lookAt(player.position.x,player.position.y+1,player.position.z);
+spawn+=dt;if(spawn>4&&enemies.length<10){spawn=0;let a=Math.random()*6.28;drone(player.position.x+Math.cos(a)*20,player.position.z+Math.sin(a)*20)}
+for(let e of enemies){let d=player.position.clone().sub(e.g.position);d.y=0;let dist=d.length();if(dist>2.3)e.g.position.addScaledVector(d.normalize(),2.0*dt);e.g.lookAt(player.position.x,.8,player.position.z);e.cool-=dt;if(e.cool<=0&&dist<24){enemyFire(e);e.cool=2.2}if(dist<1.5)hp-=9*dt}
+for(let b of bolts){b.m.position.addScaledVector(b.v,dt);b.life-=dt;if(b.enemy&&b.m.position.distanceTo(player.position.clone().add(new THREE.Vector3(0,1,0)))<.8){b.life=0;hp-=12}else if(!b.enemy){for(let e of enemies){if(b.m.position.distanceTo(e.g.position)<.8){b.life=0;e.hp--;if(e.hp<=0){scene.remove(e.g);e.dead=true;score+=10}break}}}}
+bolts=bolts.filter(b=>{if(b.life<=0){scene.remove(b.m);return false}return true});enemies=enemies.filter(e=>!e.dead);
+for(let c of crystals)c.rotation.y+=dt*1.7;
+document.getElementById('hp').textContent='💚 '+Math.max(0,Math.ceil(hp));document.getElementById('score').textContent='Skor: '+score;
+if(hp<=0){playing=false;document.querySelector('#start .panel').innerHTML='<h1>SELESAI!</h1><div class="desc">Skor kamu: '+score+'</div><button id="playagain">MAIN LAGI</button>';document.getElementById('start').style.display='grid';document.getElementById('playagain').onclick=startGame}
+}
+function render(){renderer.render(scene,camera)}
+function loop(t){if(!playing)return;let dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);render();requestAnimationFrame(loop)}
+function startGame(){hp=100;score=0;player.position.set(0,0,0);for(let e of enemies)scene.remove(e.g);for(let b of bolts)scene.remove(b.m);enemies=[];bolts=[];for(let i=0;i<6;i++){let a=Math.random()*6.28;drone(Math.cos(a)*(12+Math.random()*12),Math.sin(a)*(12+Math.random()*12))}document.getElementById('start').style.display='none';playing=true;last=performance.now();requestAnimationFrame(loop)}
+document.getElementById('play').onclick=startGame;
+document.getElementById('shoot').addEventListener('pointerdown',e=>{e.preventDefault();shooting=true;fire()});['pointerup','pointercancel','pointerleave'].forEach(ev=>document.getElementById('shoot').addEventListener(ev,()=>shooting=false));setInterval(()=>{if(shooting)fire()},400);
+document.getElementById('loot').onclick=()=>{let i=crystals.findIndex(c=>c.position.distanceTo(player.position)<3);if(i>=0){scene.remove(crystals[i]);crystals.splice(i,1);hp=Math.min(100,hp+20);score+=5}};
+const joyEl=document.getElementById('joy'),knob=document.getElementById('knob');let jid=null;
+function move(e){let r=joyEl.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dy=e.clientY-r.top-r.height/2,d=Math.hypot(dx,dy),m=32;if(d>m){dx=dx/d*m;dy=dy/d*m}joy.x=dx/m;joy.y=dy/m;knob.style.transform=`translate(${dx}px,${dy}px)`}
+joyEl.onpointerdown=e=>{jid=e.pointerId;joyEl.setPointerCapture(jid);move(e)};joyEl.onpointermove=e=>{if(e.pointerId===jid)move(e)};function stop(){jid=null;joy.x=joy.y=0;knob.style.transform='translate(0,0)'}joyEl.onpointerup=stop;joyEl.onpointercancel=stop;
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});status.textContent='3D siap! Tekan MULAI BERMAIN.';render();
+})();
+</script></body></html>
