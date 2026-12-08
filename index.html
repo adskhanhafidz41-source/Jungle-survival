@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Jungle Survival</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#102719;color:#fff;font-family:system-ui,Arial;touch-action:none}
+canvas{display:block;width:100vw;height:100vh;background:#193c26}
+#hud{position:fixed;top:10px;left:10px;right:10px;display:flex;justify-content:space-between;gap:8px;pointer-events:none;font-weight:700;text-shadow:0 2px 3px #000}
+.pill{background:#07170dcc;border:1px solid #a9c98a66;border-radius:12px;padding:7px 10px;font-size:13px}
+#start{position:fixed;inset:0;background:linear-gradient(#06160dcc,#07150eea);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
+.panel{max-width:360px;background:#10291fee;border:1px solid #8fb77b;border-radius:20px;padding:24px;box-shadow:0 12px 40px #0009}
+h1{margin:0 0 8px;font-size:30px;color:#d8f4b0}.sub{color:#d0dec5;font-size:14px;line-height:1.5}
+button{border:0;border-radius:14px;background:#b5df65;color:#14220b;font-size:18px;font-weight:900;padding:14px 26px;margin-top:18px}
+#controls{position:fixed;bottom:16px;left:0;right:0;display:flex;justify-content:space-between;align-items:end;padding:0 18px;pointer-events:none}
+#joy{width:118px;height:118px;border-radius:50%;background:#d5e8c033;border:2px solid #d5e8c088;position:relative;pointer-events:auto}
+#knob{position:absolute;width:48px;height:48px;border-radius:50%;background:#d9f4a8bb;left:33px;top:33px}
+.actions{display:flex;gap:10px;align-items:end;pointer-events:auto}
+.act{width:68px;height:68px;border-radius:50%;padding:0;background:#c5e98bdd;border:2px solid #efffd0;font-size:12px}
+#hint{position:fixed;bottom:145px;left:0;right:0;text-align:center;font-size:11px;color:#e2efcf;text-shadow:0 1px 3px #000;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud"><div class="pill" id="hp">❤️ 100</div><div class="pill" id="score">Skor: 0</div><div class="pill" id="ammo">Energi: ∞</div></div>
+<div id="hint">Gerakkan joystick • Tekan TEMBAK • Dekati peti untuk mengambil bonus</div>
+<div id="controls"><div id="joy"><div id="knob"></div></div><div class="actions"><button class="act" id="loot">AMBIL</button><button class="act" id="shoot">TEMBAK</button></div></div>
+<div id="start"><div class="panel"><h1>JUNGLE SURVIVAL</h1><div class="sub">Bertahan di hutan, hindari tembakan robot penjaga, kumpulkan peti energi, dan raih skor tertinggi.<br><br>Game ringan yang bisa dimainkan dengan layar sentuh.</div><button id="play">MULAI BERMAIN</button></div></div>
+<script>
+(()=>{
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W=0,H=0,scale=1, running=false, hp=100,score=0,player={x:0,y:0,r:13}, enemies=[],shots=[],loot=[],particles=[],last=0,spawn=0,joy={x:0,y:0},shooting=false;
+function resize(){W=canvas.width=innerWidth*devicePixelRatio;H=canvas.height=innerHeight*devicePixelRatio;scale=devicePixelRatio;ctx.setTransform(scale,0,0,scale,0,0);W=innerWidth;H=innerHeight;if(!player.x){player.x=W/2;player.y=H/2}}
+addEventListener('resize',resize);resize();
+function rand(a,b){return a+Math.random()*(b-a)}
+function spawnEnemy(){let side=Math.floor(Math.random()*4),x=side===0?-20:side===1?W+20:rand(0,W),y=side===2?-20:side===3?H+20:rand(0,H);enemies.push({x,y,r:13,hp:2,cool:rand(.7,1.8),speed:rand(25,45)})}
+function spawnLoot(){loot.push({x:rand(35,W-35),y:rand(65,H-70),r:12})}
+function reset(){hp=100;score=0;enemies=[];shots=[];loot=[];particles=[];player.x=W/2;player.y=H/2;for(let i=0;i<4;i++)spawnEnemy();for(let i=0;i<3;i++)spawnLoot();updateHud()}
+function updateHud(){document.getElementById('hp').textContent='❤️ '+Math.max(0,Math.ceil(hp));document.getElementById('score').textContent='Skor: '+score}
+function drawTree(x,y,r){ctx.fillStyle='#102c1b';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#285b32';ctx.beginPath();ctx.arc(x-r*.2,y-r*.25,r*.72,0,Math.PI*2);ctx.fill()}
+function update(dt){let vx=joy.x,vy=joy.y,len=Math.hypot(vx,vy);if(len>1){vx/=len;vy/=len}player.x=Math.max(16,Math.min(W-16,player.x+vx*180*dt));player.y=Math.max(55,Math.min(H-25,player.y+vy*180*dt));
+spawn+=dt;if(spawn>2.6&&enemies.length<9){spawn=0;spawnEnemy()}
+for(let e of enemies){let dx=player.x-e.x,dy=player.y-e.y,d=Math.hypot(dx,dy)||1;e.x+=dx/d*e.speed*dt;e.y+=dy/d*e.speed*dt;e.cool-=dt;if(e.cool<=0&&d<360){shots.push({x:e.x,y:e.y,vx:dx/d*155,vy:dy/d*155,enemy:true,life:3});e.cool=rand(1.2,2.1)}if(d<player.r+e.r){hp-=13*dt}}
+for(let s of shots){s.x+=s.vx*dt;s.y+=s.vy*dt;s.life-=dt;if(s.enemy&&Math.hypot(s.x-player.x,s.y-player.y)<player.r+5){s.life=0;hp-=9}else if(!s.enemy){for(let e of enemies){if(Math.hypot(s.x-e.x,s.y-e.y)<e.r+5){s.life=0;e.hp--;if(e.hp<=0){e.dead=true;score+=10;for(let k=0;k<5;k++)particles.push({x:e.x,y:e.y,vx:rand(-40,40),vy:rand(-40,40),life:.5})}break}}}}
+shots=shots.filter(s=>s.life>0);enemies=enemies.filter(e=>!e.dead);
+for(let p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.life-=dt}particles=particles.filter(p=>p.life>0);
+if(hp<=0){running=false;document.querySelector('#start .panel').innerHTML='<h1>SELESAI!</h1><div class="sub">Skor kamu: '+score+'<br>Coba lagi dan bertahan lebih lama.</div><button id="again">MAIN LAGI</button>';document.getElementById('start').style.display='flex';document.getElementById('again').onclick=()=>{reset();document.getElementById('start').style.display='none';running=true;last=performance.now()}}
+updateHud()}
+function draw(){ctx.clearRect(0,0,W,H);ctx.fillStyle='#1c452b';ctx.fillRect(0,0,W,H);
+for(let i=0;i<30;i++){let x=(i*137)%W,y=(i*197)%H;drawTree(x,y,rand(12,24))}
+ctx.strokeStyle='#7c9c5b22';ctx.lineWidth=2;for(let i=0;i<10;i++){ctx.beginPath();ctx.moveTo(i*W/9,0);ctx.lineTo(i*W/9,H);ctx.stroke()}
+for(let l of loot){ctx.fillStyle='#f2cf55';ctx.fillRect(l.x-10,l.y-10,20,20);ctx.fillStyle='#fff2a5';ctx.fillRect(l.x-3,l.y-10,6,20)}
+for(let e of enemies){ctx.fillStyle='#b34d42';ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#ffdb9b';ctx.fillRect(e.x-6,e.y-3,12,4)}
+for(let s of shots){ctx.fillStyle=s.enemy?'#ff785c':'#b9ff70';ctx.beginPath();ctx.arc(s.x,s.y,4,0,Math.PI*2);ctx.fill()}
+for(let p of particles){ctx.fillStyle='#d9f58a';ctx.fillRect(p.x,p.y,3,3)}
+ctx.fillStyle='#8bd4e9';ctx.beginPath();ctx.arc(player.x,player.y,player.r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#e8fff1';ctx.fillRect(player.x-4,player.y-16,8,8);ctx.fillStyle='#263a22';ctx.fillRect(player.x+7,player.y-3,13,6);
+}
+function loop(t){if(!running)return;let dt=Math.min(.04,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}
+function fire(){if(!running)return;let target=enemies.reduce((best,e)=>!best||Math.hypot(e.x-player.x,e.y-player.y)<Math.hypot(best.x-player.x,best.y-player.y)?e:best,null);let dx=target?target.x-player.x:0,dy=target?target.y-player.y:-1,d=Math.hypot(dx,dy)||1;shots.push({x:player.x,y:player.y,vx:dx/d*420,vy:dy/d*420,enemy:false,life:1.2})}
+let joyEl=document.getElementById('joy'),knob=document.getElementById('knob'),joyId=null;
+joyEl.addEventListener('pointerdown',e=>{joyId=e.pointerId;joyEl.setPointerCapture(joyId);moveJoy(e)});
+joyEl.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e)});
+function moveJoy(e){let r=joyEl.getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),d=Math.hypot(dx,dy),m=34;if(d>m){dx=dx/d*m;dy=dy/d*m}joy.x=dx/m;joy.y=dy/m;knob.style.transform=`translate(${dx}px,${dy}px)`}
+function endJoy(){joyId=null;joy.x=joy.y=0;knob.style.transform='translate(0,0)'}
+joyEl.addEventListener('pointerup',endJoy);joyEl.addEventListener('pointercancel',endJoy);
+let shootBtn=document.getElementById('shoot');shootBtn.addEventListener('pointerdown',e=>{e.preventDefault();shooting=true;fire()});shootBtn.addEventListener('pointerup',()=>shooting=false);shootBtn.addEventListener('pointercancel',()=>shooting=false);
+setInterval(()=>{if(shooting)fire()},260);
+document.getElementById('loot').addEventListener('click',()=>{let i=loot.findIndex(l=>Math.hypot(l.x-player.x,l.y-player.y)<65);if(i>=0){loot.splice(i,1);hp=Math.min(100,hp+25);score+=5;spawnLoot();updateHud()}});
+document.getElementById('play').addEventListener('click',()=>{reset();document.getElementById('start').style.display='none';running=true;last=performance.now();requestAnimationFrame(loop)});
+draw();
+})();
+</script>
+</body></html>
